@@ -1,0 +1,51 @@
+from pathlib import Path
+
+import torch
+from torch.nn.functional import binary_cross_entropy_with_logits
+
+
+def fit_judge(model, features, preferences, splits, checkpoint, *,
+              batch_size=64, lr=1e-3, weight_decay=1e-4, max_epochs=50, patience=5):
+    """Fit on train prompts and restore the lowest validation BCE checkpoint."""
+    checkpoint = Path(checkpoint)
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+    device = features.device
+    train = torch.as_tensor(splits["train"], device=device)
+    validation = torch.as_tensor(splits["validation"], device=device)
+    i, j = torch.triu_indices(4, 4, offset=1, device=device)
+
+    def run_epoch(indices, training):
+        model.train(training)
+        total = torch.zeros((), device=device)
+        with torch.set_grad_enabled(training):
+            for ids in indices.split(batch_size):
+                logits = model(features[ids])[:, i, j]
+                targets = preferences[ids][:, i, j]
+                loss = binary_cross_entropy_with_logits(logits, targets)
+                if training:
+                    optimizer.zero_grad(set_to_none=True)
+                    loss.backward()
+                    optimizer.step()
+                total += loss.detach() * len(ids)
+        return total.item() / len(indices)
+
+    history = {"train": [], "validation": []}
+    best_loss = float("inf")
+    best_epoch = 0
+    for epoch in range(1, max_epochs + 1):
+        order = train[torch.randperm(len(train), device=device)]
+        history["train"].append(run_epoch(order, training=True))
+        val_loss = run_epoch(validation, training=False)
+        history["validation"].append(val_loss)
+        if val_loss < best_loss:
+            best_epoch, best_loss = epoch, val_loss
+            torch.save(model.state_dict(), checkpoint)
+        elif epoch - best_epoch >= patience:
+            break
+
+    if not best_epoch:
+        raise RuntimeError("No valid validation loss")
+    model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
+    model.eval()
+    return history
