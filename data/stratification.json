@@ -1,0 +1,78 @@
+{
+  "seed": 42,
+  "stratify_by": "source",
+  "sources": {
+    "evol_instruct": {
+      "eligible": 9163,
+      "weight": 0.16872594693133483,
+      "total": 1687,
+      "train": 1349,
+      "validation": 169,
+      "test": 169
+    },
+    "false_qa": {
+      "eligible": 2316,
+      "weight": 0.042646436002725246,
+      "total": 426,
+      "train": 340,
+      "validation": 43,
+      "test": 43
+    },
+    "flan_v2_cot": {
+      "eligible": 2524,
+      "weight": 0.0464765131566833,
+      "total": 465,
+      "train": 371,
+      "validation": 47,
+      "test": 47
+    },
+    "flan_v2_flan2021": {
+      "eligible": 378,
+      "weight": 0.0069604286740199235,
+      "total": 70,
+      "train": 56,
+      "validation": 7,
+      "test": 7
+    },
+    "flan_v2_niv2": {
+      "eligible": 10817,
+      "weight": 0.1991824258382897,
+      "total": 1992,
+      "train": 1594,
+      "validation": 199,
+      "test": 199
+    },
+    "flan_v2_p3": {
+      "eligible": 1476,
+      "weight": 0.027178816727125417,
+      "total": 272,
+      "train": 218,
+      "validation": 27,
+      "test": 27
+    },
+    "sharegpt": {
+      "eligible": 17777,
+      "weight": 0.3273426998361169,
+      "total": 3273,
+      "train": 2619,
+      "validation": 327,
+      "test": 327
+    },
+    "truthful_qa": {
+      "eligible": 777,
+      "weight": 0.014307547829929844,
+      "total": 143,
+      "train": 115,
+      "validation": 14,
+      "test": 14
+    },
+    "ultrachat": {
+      "eligible": 9079,
+      "weight": 0.16717918500377485,
+      "total": 1672,
+      "train": 1338,
+      "validation": 167,
+      "test": 167
+    }
+  }
+}
