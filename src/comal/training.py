@@ -49,3 +49,21 @@ def fit_judge(model, features, preferences, splits, checkpoint, *,
     model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
     model.eval()
     return history
+
+
+def search_judge(architecture, features, targets, splits, folder, widths, rates, seed=42):
+    """Select by validation BCE only. Keep the best epoch of each trial."""
+    trials = []
+    for hidden in widths:
+        for lr in rates:
+            torch.manual_seed(seed)
+            model = architecture(input_size=features.shape[-1], hidden=hidden).to(features.device)
+            path = Path(folder) / f"{hidden[0]}_{hidden[1]}_lr{lr}.pt"
+            history = fit_judge(model, features, targets, splits, path, lr=lr)
+            loss = min(history["validation"])
+            trials.append(dict(hidden=hidden, lr=lr, history=history, loss=loss, path=path))
+    best = min(trials, key=lambda trial: trial["loss"])
+    torch.save(dict(input_size=features.shape[-1], hidden=best["hidden"],
+                    lr=best["lr"], state=torch.load(best["path"], map_location="cpu", weights_only=True)),
+               Path(folder) / "best.pt")
+    return trials
