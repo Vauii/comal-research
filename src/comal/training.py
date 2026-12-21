@@ -67,3 +67,37 @@ def search_judge(architecture, features, targets, splits, folder, widths, rates,
                     lr=best["lr"], state=torch.load(best["path"], map_location="cpu", weights_only=True)),
                Path(folder) / "best.pt")
     return trials
+
+
+@torch.no_grad()
+def policy_targets(log_policy, log_ref, preferences, eta, tau):
+    """One regularized MWU update per prompt, with no gradient through targets."""
+    rates = torch.einsum("nij,nj->ni", preferences, log_policy.exp())
+    gradient = rates - tau * (log_policy - log_ref)
+    return (log_policy + eta * gradient).softmax(dim=-1)
+
+
+def fit_policy(model, features, preferences, K, *, steps=40, eta=0.3, tau=0.1,
+               batch_size=256, lr=3e-4):
+    """Yield the policy after each epoch. Both inputs contain only training rows."""
+    if K < 1:
+        raise ValueError("K must be positive")
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    for step in range(steps):
+        model.eval()
+        with torch.no_grad():
+            logits = torch.cat([model(batch) for batch in features.split(batch_size)])
+            log_policy = logits.log_softmax(dim=1)
+            if step % K == 0:
+                log_ref = log_policy
+            targets = policy_targets(log_policy, log_ref, preferences, eta, tau)
+
+        model.train()
+        order = torch.randperm(len(features), device=features.device)
+        for ids in order.split(batch_size):
+            loss = torch.nn.functional.cross_entropy(model(features[ids]), targets[ids])
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            optimizer.step()
+        model.eval()
+        yield model
