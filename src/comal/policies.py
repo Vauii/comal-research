@@ -5,15 +5,16 @@ from torch import nn
 class NeuralPolicy(nn.Module):
     """Score each answer in the context of the whole candidate set."""
 
-    def __init__(self, input_size):
+    def __init__(self, input_size, hidden=(256, 64)):
         super().__init__()
+        first, second = hidden
         self.encoder = nn.Sequential(
-            nn.Linear(input_size, 256), nn.ReLU(),
-            nn.Linear(256, 64), nn.ReLU(),
+            nn.Linear(input_size, first), nn.ReLU(),
+            nn.Linear(first, second), nn.ReLU(),
         )
         self.scorer = nn.Sequential(
-            nn.Linear(128, 64), nn.ReLU(),
-            nn.Linear(64, 1),
+            nn.Linear(2 * second, second), nn.ReLU(),
+            nn.Linear(second, 1),
         )
         # Equal initial logits give a uniform policy for every prompt.
         nn.init.zeros_(self.scorer[-1].weight)

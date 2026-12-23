@@ -34,10 +34,10 @@
 \newcommand{\supp}{\operatorname{supp}}
 \newcommand{\soft}{\operatorname{softmax}}
 \newcommand{\sig}{\operatorname{sigmoid}}
-\newcommand{\authorname}{} % Add the speaker's full name here.
+\newcommand{\authorname}{Brazhnikov E.A.}
 \newcommand{\plotfig}[1]{\centering\includegraphics[width=.98\linewidth]{figures/#1.pdf}\par}
 \tikzset{arr/.style={-{Stealth[length=2mm]},thick,pine},dot/.style={circle,fill=pine,inner sep=2pt}}
-\hypersetup{pdftitle={Policy Exploitability and Generalization in Alignment Games with Learned Preferences},pdfauthor={}}
+\hypersetup{pdftitle={Policy Exploitability and Generalization in Alignment Games with Learned Preferences},pdfauthor={Brazhnikov E.A.}}
 \pdfstringdefDisableCommands{\def\quad{ }}
 \begin{document}
 {\setbeamercolor{background canvas}{bg=pine}
@@ -49,7 +49,7 @@ Machine Learning \quad / \quad Course project
 {\color{orange!55!white}\rule{16mm}{.6pt}}\par
 {\fontsize{19}{22}\selectfont\bfseries POLICY EXPLOITABILITY AND\\ GENERALIZATION IN ALIGNMENT\\ GAMES WITH LEARNED PREFERENCES\par}
 \vspace{6mm}
-\textbf{\authorname}\par
+\textbf{\authorname}\quad $\cdot$\quad SPbU\par
 \vfill
 \end{frame}}
 \section{Alignment}
@@ -117,6 +117,33 @@ What is $17\times23$? & 392 & \hi{$-0.8$}\\
 \]
 \take{For the same prompt, the update favors higher-scoring answers. The next batch comes from the updated policy.}
 \end{frame}
+\begin{frame}[label=cycle]{Intransitive Preferences and the Condorcet Paradox}
+\begin{columns}[c,onlytextwidth]
+\column{.53\linewidth}
+Three groups rank the same answers.
+\vspace{2mm}\begin{center}
+\begin{tabular}{cccc}\toprule
+Group & First & Second & Third\\\midrule
+1&A&B&C\\
+2&B&C&A\\
+3&C&A&B\\\bottomrule
+\end{tabular}
+\end{center}\vspace{2mm}
+Each ranking is transitive. Every pair has a two-to-one majority.
+\column{.42\linewidth}
+\centering
+\begin{tikzpicture}[scale=.95]
+\node (A) at (0,3){\large\bfseries A};
+\node (B) at (2,0){\large\bfseries B};
+\node (C) at (-2,0){\large\bfseries C};
+\draw[arr] (A)--node[right]{$2/3$}(B);
+\draw[arr] (B)--node[below]{$2/3$}(C);
+\draw[arr] (C)--node[left]{$2/3$}(A);
+\end{tikzpicture}
+\end{columns}
+\vspace{2mm}\take{A single BT reward would need $r_A>r_B>r_C>r_A$. A pairwise judge can represent the cycle.}
+\end{frame}
+
 \begin{frame}[label=f7]{General Preferences}
 \lead{Classical reward model}\quad Each answer has one score. The score difference determines the probability of a preference.
 \par\vspace{5mm}
@@ -143,7 +170,7 @@ A general preference model gives $P(y_1\succ y_2\mid x)\in[0,1]$ with
 \]
 \end{frame}
 \begin{frame}[label=f9]{The Zero-Sum Alignment Game}
-Write $\Delta(Y_x)$ for all distributions over answers to $x$. The support of a distribution is the set of answers with positive probability.
+Write $\Delta(Y_x)$ for all distributions over answers to $x$.
 \[
 \Pi=\left\{\pi:\ \pi(\cdot\mid x)\in\Delta(Y_x)\right\}.
 \]
@@ -501,7 +528,7 @@ Uniform & 26.52\%\\
 \begin{center}
 \begin{tikzpicture}
 \node[layer] (a) at (0,0){Ordered pair\\$2\times3082$ features};
-\node[layer] (b) at (3.4,0){256 ReLU\\Dropout 0.2};
+\node[layer] (b) at (3.4,0){256 ReLU\\Dropout 0.3};
 \node[layer] (c) at (6,0){64 ReLU};
 \node[layer] (d) at (8.8,0){One score\\$f_{ij}$};
 \draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);
@@ -511,7 +538,7 @@ Uniform & 26.52\%\\
 \[
 \ph_{ij}=\sig(f_{ij}-f_{ji}).
 \]
-\take{Train on 48,000 pairs with binary cross-entropy against Exact judge probabilities. Select the checkpoint with the lowest validation loss.}
+\take{48,000 training pairs. Select widths, learning rate and dropout by validation BCE over 12 configurations. AdamW, selected learning rate $0.001$.}
 \end{frame}
 \begin{frame}[label=f26]{2. Judge Error with an Exact Solver}
 \lead{1,000 test prompts}\quad LP solves each supplied game. The Exact judge evaluates both policies.
@@ -519,33 +546,33 @@ Uniform & 26.52\%\\
 \begin{tabular}{lrrrr}\toprule
 Input to LP & BCE & MAE & Accuracy & Exploitability\\\midrule
 \lead{Exact judge} & .3250 & 0 & 100\% & 0\%\\
-\lead{MLP judge} & .6202 & .2691 & 67.52\% & \textbf{17.734\%}\\\bottomrule
+\lead{MLP judge} & 0.6189 & 0.2686 & 68.13\% & \textbf{17.787\%}\\\bottomrule
 \end{tabular}
 \end{center}
 Accuracy excludes ties. MAE measures the mean absolute error in pairwise probabilities.
 \par\medskip
-\take{Even with an exact solver, the best opponent wins 67.73\% of the time when LP uses the MLP judge.}
+\take{Against the LP policy from the MLP judge, the best opponent wins 67.79\% of the time.}
 \end{frame}
 \section{Experiment 3 \quad Table COMAL}
 \begin{frame}[label=f27]{3. Table COMAL with the MLP Judge}
-\lead{Solver error}\quad Keep the predicted matrix fixed. Replace LP with iterative updates.
+All solvers use the \lead{MLP judge}. Both panels evaluate the same policy at each step.
 \begin{center}
-\lead{MLP judge (log scale)}\hspace{35mm}\lead{Exact judge}\\
-\includegraphics[trim=27 0 0 29,clip,width=.92\linewidth]{figures/tabular}
+\makebox[.47\linewidth]{\lead{Evaluated by the MLP judge}}\makebox[.47\linewidth]{\lead{Evaluated by the Exact judge}}\\
+\includegraphics[width=.94\linewidth]{figures/tabular}
 \end{center}
-Both panels show exploitability (\%). Each tick down on the left means a tenfold drop. The dashed line on the right is LP with the MLP judge.
+Exploitability (\%). The left axis uses a log scale. The dashed line shows the Exact judge evaluation of the LP policy computed with the MLP judge.
 \end{frame}
 \begin{frame}[label=f28]{3. Test Exploitability after 1,000 Updates}
 \lead{MLP judge} supplies the matrix to every solver. Columns show the evaluation judge.
 \begin{center}
 \begin{tabular}{lrr}\toprule
 Method & MLP judge & Exact judge\\\midrule
-LP  & 0\% & 17.734\%\\
-MWU  & .0083\% & 17.839\%\\
-COMAL $K=5$  & \textbf{.0094}\% & \textbf{17.844}\%\\
-COMAL $K=25$  & .0167\% & 17.861\%\\
-COMAL $K=100$  & .0930\% & 17.853\%\\
-Fixed reference  & 3.9557\% & 19.884\%\\
+LP & 0.0000\% & 17.787\%\\
+MWU & 0.0089\% & 17.851\%\\
+COMAL $K=5$ & \textbf{0.0101\%} & \textbf{17.851\%}\\
+COMAL $K=25$ & 0.0184\% & 17.842\%\\
+COMAL $K=100$ & 0.0977\% & 17.766\%\\
+Fixed reference & 3.9051\% & 19.807\%\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -558,17 +585,17 @@ Fixed reference  & 3.9557\% & 19.884\%\\
 \begin{center}
 \begin{tikzpicture}
 \node[layer] (a) at (0,0){Input\\$4\times3082$};
-\node[layer] (b) at (2.35,0){Shared MLP\\$3082\to256\to64$};
-\node[layer] (c) at (5,.72){Each $e_i$\\$4\times64$};
-\node[layer] (d) at (5,-.72){Mean $\bar e$\\$1\times64$};
-\node[layer] (e) at (7.2,0){$[e_i,\bar e]$\\$4\times128$};
-\node[layer] (f) at (9.5,0){Shared MLP\\$128\to64\to1$};
+\node[layer] (b) at (2.35,0){Shared MLP\\$3082\to128\to32$};
+\node[layer] (c) at (5,.72){Each $e_i$\\$4\times32$};
+\node[layer] (d) at (5,-.72){Mean $\bar e$\\$1\times32$};
+\node[layer] (e) at (7.2,0){$[e_i,\bar e]$\\$4\times64$};
+\node[layer] (f) at (9.5,0){Shared MLP\\$64\to32\to1$};
 \node[layer] (g) at (11.8,0){Softmax\\$4$ probabilities};
 \draw[arr](a)--(b);\draw[arr](b.east)--(c.west);\draw[arr](b.east)--(d.west);
 \draw[arr](c.east)--(e.west);\draw[arr](d.east)--(e.west);\draw[arr](e)--(f);\draw[arr](f)--(g);
 \end{tikzpicture}
 \end{center}
-\take{Each candidate score depends on its own features and the mean representation of all four answers.}
+\take{One configuration for all policies. We ranked 12 settings by mean validation exploitability across MLP and Exact judge training at $K=5$ (40 epochs).}
 \end{frame}
 \begin{frame}[label=f30]{4. MLP Policy Training}
 \lead{One epoch}\quad Approximate one table update with a shared network.
@@ -579,13 +606,12 @@ Fixed reference  & 3.9557\% & 19.884\%\\
 \item Freeze these targets and fit the \textbf{MLP policy} with cross-entropy for one epoch.
 \end{enumerate}
 \vspace{3mm}
-\take{Start uniformly. Refresh the reference every $K$ epochs. Repeat for 40 epochs with $\eta=0.3$ and $\tau=0.1$.}
+\take{Uniform start, 40 epochs, $\eta=0.3$, $\tau=0.1$. Refresh the reference every $K$ epochs. AdamW with learning rate $0.0003$ and batches of 128 prompts.}
 \end{frame}
 \begin{frame}[label=f31]{4. MLP Policy on Validation Prompts}
 \lead{Exact judge}\quad Validation exploitability (\%) during training with the MLP judge.
 \begin{center}
-\includegraphics[trim=27 37 391 29,clip,width=.66\linewidth]{figures/neural}\\
-\includegraphics[trim=180 0 180 239,clip,width=.67\linewidth]{figures/neural}
+\includegraphics[width=.69\linewidth]{figures/neural}
 \end{center}
 \end{frame}
 \begin{frame}[label=f32]{4. Test Exploitability after 40 Updates}
@@ -593,10 +619,10 @@ Fixed reference  & 3.9557\% & 19.884\%\\
 \begin{center}
 \begin{tabular}{lrr}\toprule
 Method & Table policy & MLP policy\\\midrule
-MWU  & 19.394\% & 19.629\%\\
-COMAL $K=5$  & 19.550\% & 19.789\%\\
-COMAL $K=20$  & 20.162\% & 20.346\%\\
-Fixed reference  & 20.978\% & 21.094\%\\
+MWU & 19.309\% & 19.498\%\\
+COMAL $K=5$ & 19.470\% & 19.662\%\\
+COMAL $K=20$ & 20.096\% & 20.267\%\\
+Fixed reference & 20.925\% & 21.044\%\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -621,17 +647,18 @@ The MLP policy starts from the same weights and uses the same batches and optimi
 \begin{center}
 \begin{tabular}{lrrr}\toprule
 Training signal & Train & Validation & Test\\\midrule
-\lead{MLP judge} &18.798\%&19.848\%&19.789\%\\
-\lead{Exact judge} &12.701\%&19.430\%&19.718\%\\\bottomrule
+\lead{MLP judge} & 18.706\% & 19.741\% & 19.662\%\\
+\lead{Exact judge} & 12.658\% & 19.306\% & 19.790\%\\
+\bottomrule
 \end{tabular}
 \end{center}
-\take{The Exact judge substantially improves the training result. The two policies perform almost identically on unseen test prompts.}
+\take{The Exact judge lowers training exploitability by about six percentage points. The small validation advantage reverses on test in this single run.}
 \end{frame}
 \section{Experiment 6 \quad Training budget}
 \begin{frame}[label=f35]{6. Training Budget and Generalization}
 \lead{Exploitability (\%)}\quad COMAL with $K=5$ over 200 epochs. Shading spans three paired seeds.
 \begin{center}
-\includegraphics[trim=27 37 0 0,clip,width=.95\linewidth]{figures/budget}\\
+\includegraphics[width=.94\linewidth]{figures/budget}\\
 \lead{\rule{7mm}{1pt} MLP judge}\qquad\hi{\rule{7mm}{1pt} Exact judge}
 \end{center}
 \end{frame}
@@ -640,24 +667,25 @@ Training signal & Train & Validation & Test\\\midrule
 \begin{center}
 \begin{tabular}{rlrr}\toprule
 Epoch & Split & MLP judge (\%) & Exact judge (\%)\\\midrule
-40 & Train & $18.802\pm.043$ & $12.361\pm.297$\\
-40 & Validation & $19.852\pm.055$ & $19.353\pm.190$\\\midrule
-200 & Train & $15.169\pm.022$ & $3.544\pm.912$\\
-200 & Validation & $17.402\pm.091$ & $19.131\pm.587$\\\bottomrule
+40 & Train & $18.735\pm 0.033$ & $12.562\pm 0.918$\\
+40 & Validation & $19.755\pm 0.013$ & $19.433\pm 0.112$\\
+200 & Train & $15.300\pm 0.037$ & $3.725\pm 0.181$\\
+200 & Validation & $17.511\pm 0.026$ & $18.933\pm 0.512$\\
+\bottomrule
 \end{tabular}
 \end{center}
-\take{At epoch 200 the MLP judge gives lower validation exploitability in all three runs. The growing train--validation gap with the Exact judge suggests overfitting.}
+\take{At epoch 200 the MLP judge gives lower validation exploitability in all three pairs. The Exact judge shows a larger gap between training and validation.}
 \end{frame}
 \section{Conclusions}
 \begin{frame}[label=f37]{Main Findings and Limitations}
 \lead{Judge error persists after optimization}\par
-Table COMAL reaches 0.0094\% exploitability under the MLP judge and 17.844\% under the Exact judge for the same policy.
+Table COMAL reaches 0.0101\% exploitability under the MLP judge and 17.851\% under the Exact judge for the same policy.
 \par\vspace{3mm}
 \lead{Better training results do not guarantee better transfer}\par
-After 200 epochs, training with the Exact judge gives lower training exploitability but worse validation performance (19.13\% vs.\ 17.40\%).
+At epoch 200, the Exact judge gives lower training exploitability but higher validation exploitability (18.933\% vs.\ 17.511\%).
 \par\vspace{3mm}
 \lead{BT baseline}\par
-A scalar BT judge performs similarly and slightly better with LP (17.41\% vs.\ 17.73\% exploitability).
+A scalar BT judge performs similarly and slightly better with LP (17.395\% vs.\ 17.787\% exploitability).
 \take{These results concern selection among four existing answers. Open-ended generation remains untested.}
 \end{frame}
 {\setbeamercolor{background canvas}{bg=pine}
@@ -665,33 +693,22 @@ A scalar BT judge performs similarly and slightly better with LP (17.41\% vs.\ 1
 \centering\color{white}\Huge\bfseries Thank you for your attention
 \end{frame}}
 \section{Backup \quad Experimental details}
-\begin{frame}[label=cycle]{Intransitive Preferences and the Condorcet Paradox}
-\begin{columns}[c,onlytextwidth]
-\column{.53\linewidth}
-Three groups rank the same answers.
-\vspace{2mm}\begin{center}
-\begin{tabular}{cccc}\toprule
-Group & First & Second & Third\\\midrule
-1&A&B&C\\
-2&B&C&A\\
-3&C&A&B\\\bottomrule
+\begin{frame}[label=grid]{Grid Search and Model Selection}
+\lead{12 configurations per model}\quad 8,000 training prompts and 1,000 validation prompts.
+\begin{center}
+\begin{tabular}{lll}\toprule
+& Judges & MLP policy\\\midrule
+Hidden layers & \multicolumn{2}{c}{$(128,32)$,\quad $(256,64)$,\quad $(512,128)$}\\
+Learning rate & \multicolumn{2}{c}{$0.001$ or $0.0003$}\\
+Dropout & $0.1$ or $0.3$ & None\\
+Batch size & 64 & 128 or 256\\\bottomrule
 \end{tabular}
-\end{center}\vspace{2mm}
-Each ranking is transitive. Every pair has a two-to-one majority.
-\column{.42\linewidth}
-\centering
-\begin{tikzpicture}[scale=.95]
-\node (A) at (0,3){\large\bfseries A};
-\node (B) at (2,0){\large\bfseries B};
-\node (C) at (-2,0){\large\bfseries C};
-\draw[arr] (A)--node[right]{$2/3$}(B);
-\draw[arr] (B)--node[below]{$2/3$}(C);
-\draw[arr] (C)--node[left]{$2/3$}(A);
-\end{tikzpicture}
-\end{columns}
-\vspace{2mm}\take{A single BT reward would need $r_A>r_B>r_C>r_A$. A pairwise judge can represent the cycle.}
+\end{center}
+\lead{Judges}\quad Select each judge by validation BCE with early stopping (patience 5).
+\par\medskip
+\lead{Policy}\quad Minimize mean validation exploitability across MLP and Exact judge runs at $K=5$, epoch 40, seed 42. The selected $(128,32)$ network uses $0.0003$ and batch size 128.
+\take{Stages 4--6 share one policy configuration. Stage 6 reuses the validation prompts.}
 \end{frame}
-
 \begin{frame}[label=groups]{A Semi-Synthetic Model of User Preferences}
 With equal votes across GPT-4 criteria, only 5 of 10,000 prompts had a strict cycle. We simulate three equally weighted groups with different priorities.
 \begin{center}
@@ -745,10 +762,11 @@ At epoch 40, all policies use the same text features at test time. Each column i
 \vspace{2mm}\begin{center}
 \begin{tabular}{lrrr}\toprule
 Test gap (\%) & BT & MLP judge & Exact judge\\\midrule
-MWU&19.541&19.629&19.503\\
-COMAL $K=5$&19.686&19.789&19.718\\
-COMAL $K=20$&20.258&20.346&20.284\\
-Fixed reference&21.008&21.094&21.029\\\bottomrule
+MWU & 19.486 & 19.498 & 19.666\\
+COMAL $K=5$ & 19.641 & 19.662 & 19.790\\
+COMAL $K=20$ & 20.224 & 20.267 & 20.334\\
+Fixed reference & 21.012 & 21.044 & 20.958\\
+\bottomrule
 \end{tabular}
 \end{center}\vspace{2mm}
 \take{Test results are exploratory because feature choices followed inspection of test performance. The longer runs use validation only.}
@@ -759,14 +777,16 @@ How closely does a shared network follow tabular updates under the training judg
 \begin{tabular}{lrrrr}\toprule
 &\multicolumn{2}{c}{MLP judge}&\multicolumn{2}{c}{BT}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Method & Table & MLP & Table & MLP\\\midrule
-MWU &3.253&3.762&3.232&3.623\\
-COMAL $K=5$ &3.490&3.985&3.463&3.836\\
-COMAL $K=20$ &4.385&4.769&4.339&4.613\\
-Fixed MD &5.533&5.792&5.465&5.620\\\bottomrule
+MWU & 3.219 & 3.550 & 3.209 & 3.432\\
+COMAL $K=5$ & 3.450 & 3.764 & 3.434 & 3.647\\
+COMAL $K=20$ & 4.324 & 4.593 & 4.286 & 4.441\\
+Fixed reference & 5.446 & 5.635 & 5.382 & 5.492\\
+\bottomrule
 \end{tabular}
 \end{center}\vspace{2mm}
 \vspace{2mm}\take{The comparison includes imperfect target fitting and generalization to new prompts. We cannot separate these effects here.}
 \end{frame}
+
 \begin{frame}[label=f40]{References and Reproducibility}
 \lead{Alignment and preference learning}
 

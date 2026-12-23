@@ -1,3 +1,4 @@
+from itertools import product
 from pathlib import Path
 
 import torch
@@ -51,21 +52,21 @@ def fit_judge(model, features, preferences, splits, checkpoint, *,
     return history
 
 
-def search_judge(architecture, features, targets, splits, folder, widths, rates, seed=42):
+def search_judge(architecture, features, targets, splits, folder, widths, rates, seed=42, dropouts=(0.2,)):
     """Select by validation BCE only. Keep the best epoch of each trial."""
     trials = []
-    for hidden in widths:
-        for lr in rates:
-            torch.manual_seed(seed)
-            model = architecture(input_size=features.shape[-1], hidden=hidden).to(features.device)
-            path = Path(folder) / f"{hidden[0]}_{hidden[1]}_lr{lr}.pt"
-            history = fit_judge(model, features, targets, splits, path, lr=lr)
-            loss = min(history["validation"])
-            trials.append(dict(hidden=hidden, lr=lr, history=history, loss=loss, path=path))
+    for hidden, lr, dropout in product(widths, rates, dropouts):
+        torch.manual_seed(seed)
+        model = architecture(input_size=features.shape[-1], hidden=hidden, dropout=dropout).to(features.device)
+        path = Path(folder) / f"{hidden[0]}_{hidden[1]}_lr{lr}_drop{dropout}.pt"
+        history = fit_judge(model, features, targets, splits, path, lr=lr)
+        loss = min(history["validation"])
+        trials.append(dict(hidden=hidden, dropout=dropout, lr=lr, history=history, loss=loss, path=path))
     best = min(trials, key=lambda trial: trial["loss"])
-    torch.save(dict(input_size=features.shape[-1], hidden=best["hidden"],
-                    lr=best["lr"], state=torch.load(best["path"], map_location="cpu", weights_only=True)),
-               Path(folder) / "best.pt")
+    state = torch.load(best["path"], map_location="cpu", weights_only=True)
+    checkpoint = dict(input_size=features.shape[-1], hidden=best["hidden"],
+                      dropout=best["dropout"], lr=best["lr"], state=state)
+    torch.save(checkpoint, Path(folder) / "best.pt")
     return trials
 
 
@@ -101,3 +102,23 @@ def fit_policy(model, features, preferences, K, *, steps=40, eta=0.3, tau=0.1,
             optimizer.step()
         model.eval()
         yield model
+
+
+def search_policy(x_train, sources, x_val, validation_game, widths, rates, batches,
+                  *, K=5, steps=40, eta=0.3, tau=0.1, seed=42):
+    """Rank shared settings by the mean final validation gap across training sources."""
+    from .policies import NeuralPolicy
+
+    trials = []
+    for hidden, lr, batch_size in product(widths, rates, batches):
+        gaps = {}
+        for name, targets in sources.items():
+            torch.manual_seed(seed)
+            policy = NeuralPolicy(x_train.shape[-1], hidden).to(x_train.device)
+            for _ in fit_policy(policy, x_train, targets, K, steps=steps, eta=eta,
+                                tau=tau, lr=lr, batch_size=batch_size):
+                pass
+            gaps[name] = float(validation_game.exploitability(policy.predict(x_val)))
+        trials.append(dict(hidden=hidden, lr=lr, batch_size=batch_size, gaps=gaps,
+                           mean=sum(gaps.values()) / len(gaps)))
+    return sorted(trials, key=lambda trial: trial["mean"])

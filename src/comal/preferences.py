@@ -18,12 +18,12 @@ def answer_features(embeddings, data=None):
     return torch.cat(parts, dim=-1)
 
 
-def _mlp(input_size, hidden):
+def _mlp(input_size, hidden, dropout):
     first, second = hidden
     return nn.Sequential(
         nn.Linear(input_size, first),
         nn.ReLU(),
-        nn.Dropout(0.2),
+        nn.Dropout(dropout),
         nn.Linear(first, second),
         nn.ReLU(),
         nn.Linear(second, 1),
@@ -31,9 +31,9 @@ def _mlp(input_size, hidden):
 
 
 class BradleyTerry(nn.Module):
-    def __init__(self, input_size=4 * DIM, hidden=(256, 64)):
+    def __init__(self, input_size=4 * DIM, hidden=(256, 64), dropout=0.2):
         super().__init__()
-        self.reward = _mlp(input_size, hidden)
+        self.reward = _mlp(input_size, hidden, dropout)
 
     def forward(self, h):
         """Return comparison logits of shape (batch, 4, 4)."""
@@ -42,9 +42,9 @@ class BradleyTerry(nn.Module):
 
 
 class GeneralPreferenceModel(nn.Module):
-    def __init__(self, input_size=4 * DIM, hidden=(256, 64)):
+    def __init__(self, input_size=4 * DIM, hidden=(256, 64), dropout=0.2):
         super().__init__()
-        self.pair_score = _mlp(2 * input_size, hidden)
+        self.pair_score = _mlp(2 * input_size, hidden, dropout)
 
     def forward(self, h):
         """Score both orders with shared weights and subtract."""
@@ -63,7 +63,7 @@ def predict_preferences(model, features, batch_size=64):
 
 def load_judge(architecture, path):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    model = architecture(checkpoint["input_size"], checkpoint["hidden"])
+    model = architecture(checkpoint["input_size"], checkpoint["hidden"], checkpoint.get("dropout", 0.2))
     model.load_state_dict(checkpoint["state"])
     return model.eval()
 
