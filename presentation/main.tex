@@ -51,7 +51,6 @@ Machine Learning \quad / \quad Course project
 \vspace{6mm}
 \textbf{\authorname}\par
 \vfill
-{\small\color{paper!80!pine}Based on Liu et al., \emph{COMAL: A Convergent Meta-Algorithm for Aligning LLMs\\with General Preferences}, ICLR 2026}
 \end{frame}}
 \section{Alignment}
 \begin{frame}[label=f2]{The Alignment Problem}
@@ -100,7 +99,6 @@ Illustrative path probability $=0.40\times0.25\times0.80\times0.90=0.072$.
 \[
  \ell=-z\log p_\theta-(1-z)\log(1-p_\theta).
 \]
-\smref{Bradley \& Terry (1952) \quad $\cdot$ \quad Ouyang et al. (2022), InstructGPT}
 \end{frame}
 \begin{frame}[label=f6]{Policy Training with a Frozen Reward Model}
 \lead{Sample answers} from $\pi_\phi(\cdot\mid x)$ and score each one with the same $r_\theta$.
@@ -119,31 +117,15 @@ What is $17\times23$? & 392 & \hi{$-0.8$}\\
 \]
 \take{For the same prompt, the update favors higher-scoring answers. The next batch comes from the updated policy.}
 \end{frame}
-\begin{frame}[label=f7]{Intransitive Preferences and the Condorcet Paradox}
-\begin{columns}[c,onlytextwidth]
-\column{.53\linewidth}
-Three groups rank the same answers.
-\vspace{2mm}\begin{center}
-\begin{tabular}{cccc}\toprule
-Group & First & Second & Third\\\midrule
-1&A&B&C\\
-2&B&C&A\\
-3&C&A&B\\\bottomrule
-\end{tabular}
-\end{center}\vspace{2mm}
-Each ranking is transitive. Every pair has a two-to-one majority.
-\column{.42\linewidth}
-\centering
-\begin{tikzpicture}[scale=.95]
-\node (A) at (0,3){\large\bfseries A};
-\node (B) at (2,0){\large\bfseries B};
-\node (C) at (-2,0){\large\bfseries C};
-\draw[arr] (A)--node[right]{$2/3$}(B);
-\draw[arr] (B)--node[below]{$2/3$}(C);
-\draw[arr] (C)--node[left]{$2/3$}(A);
-\end{tikzpicture}
-\end{columns}
-\vspace{2mm}\take{A single BT reward would need $r_A>r_B>r_C>r_A$. A pairwise judge can represent the cycle.}
+\begin{frame}[label=f7]{General Preferences}
+\lead{Classical reward model}\quad Each answer has one score. The score difference determines the probability of a preference.
+\par\vspace{5mm}
+\lead{Pairwise judge}\quad The model can compare two answers directly.
+\[
+(x,y_1,y_2)\longmapsto P(y_1\succ y_2\mid x).
+\]
+\par\medskip
+\take{A pairwise judge can express preferences that no single reward function can represent.}
 \end{frame}
 \section{The alignment game}
 \begin{frame}[label=f8]{General Preferences and Policy Win Rates}
@@ -159,7 +141,6 @@ A general preference model gives $P(y_1\succ y_2\mid x)\in[0,1]$ with
  \E_{x\sim\rho}\left[\E_{\substack{y_1\sim\pi_1(\cdot\mid x)\\y_2\sim\pi_2(\cdot\mid x)}}
  P(y_1\succ y_2\mid x)\right].
 \]
-\smref{Liu et al., COMAL, \S2, Definition 1}
 \end{frame}
 \begin{frame}[label=f9]{The Zero-Sum Alignment Game}
 Write $\Delta(Y_x)$ for all distributions over answers to $x$. The support of a distribution is the set of answers with positive probability.
@@ -174,7 +155,6 @@ Write $\Delta(Y_x)$ for all distributions over answers to $x$. The support of a 
 \par\vspace{2mm}
 \take{The same policy can win \textbf{90\%} of the time against one opponent and only \textbf{10\%} against another. \lead{Maximin} selects the policy with the highest worst-case win rate.}
 \par\vspace{2mm}
-\smref{Liu et al., COMAL, \S2, Definition 2}
 \end{frame}
 \begin{frame}[label=f10]{Existence of a Symmetric Nash Equilibrium}
 For finite prompts and answers, $\Pi$ is a compact convex product of simplexes. The payoff is bilinear in the two policies.
@@ -253,7 +233,6 @@ $\mu_1\gets\pr$\\
 \end{columns}
 \vspace{4mm}
 \take{The inner loop approximates an equilibrium with a fixed reference. The outer loop uses the result as the next reference.}
-\smref{Liu et al., COMAL, Algorithms 1--2. Finite inner budget $K$ with an MWU solver.}
 \end{frame}
 \begin{frame}[label=f15]{COMAL Outer Loop}
 \begin{columns}[c,onlytextwidth]
@@ -314,26 +293,23 @@ Here $g$ is the gradient at $\mu$. The optimizer is $\operatorname{Prox}_\eta(\m
 \vspace{2mm}\take{The dot product rewards the part of the step along $g$. KL controls how far the distribution moves.}
 \end{frame}
 \begin{frame}[label=f14]{COMAL Inner Loop}
-At a fixed prompt, let $P_x[i,j]=P(y_i\succ y_j\mid x)$. Then $(P_x\mu_k)_i$ is the win rate of answer $i$ against $\mu_k$. Hold the opponent fixed when computing $g_k^\tau$.
+\lead{Gradient}\quad Each answer earns its win rate against $\mu_k$, adjusted for the distance to $\pr$.
 \[
-g_k^\tau=P_x\mu_k-\tau\left(\log\frac{\mu_k}{\pr}+\mathbf1\right).
+g_k^\tau=P_x\mu_k-\tau\left(\log\frac{\mu_k}{\pr}+\mathbf1\right),
+\quad P_x[i,j]=P(y_i\succ y_j\mid x).
 \]
+\par\medskip
+\lead{KL mirror step}\quad Solving the previous maximization gives multiplicative weights.
 \[
-\mu_{k+1}=\operatorname{Prox}_{\eta}(\mu_k,g_k^\tau)
-=\soft\left(\log\mu_k+\eta g_k^\tau\right).
+\mu_{k+1}(i)=\frac{\mu_k(i)\exp(\eta g_k^\tau(i))}
+{\sum_j\mu_k(j)\exp(\eta g_k^\tau(j))}
+=\soft(\log\mu_k+\eta g_k^\tau)_i .
 \]
-\begin{columns}[T,onlytextwidth]
-\column{.47\linewidth}\lead{Game penalty $\tau$}
-
-Keeps play near the reference $\pr$ throughout the inner loop.
-\column{.47\linewidth}\lead{Step size $\eta$}
-
-Controls the cost of moving away from the current iterate $\mu_k$.
-\end{columns}
-\smref{The $i$th component of $P_x\mu_k$ is answer $i$'s win rate against the current policy.}
+\par\medskip
+\take{Softmax normalizes the updated weights. The step size $\eta$ controls each move. The penalty $\tau$ keeps the policy close to the fixed reference.}
 \end{frame}
 \begin{frame}[label=f16]{Update Schedules for a Fixed Budget}
-\lead{Same MWU step, different reference policies}\quad Each row shows ten updates.
+\lead{Same MWU step, different reference policies}\quad Each mark refreshes the reference.
 \begin{center}
 \begin{tikzpicture}[x=.79cm,y=1cm]
 \foreach \k/\y/\name in {1/2/MWU,5/1/COMAL,10/0/Fixed reference}{
@@ -345,7 +321,6 @@ Controls the cost of moving away from the current iterate $\mu_k$.
 \pgfmathtruncatemacro{\start}{\a*\k}\ifnum\i=\start\draw[rust,very thick] (\i,\y-.31)--++(0,.62);\fi}}
 \end{tikzpicture}
 \end{center}
-\smref{Each cell shows the reference for one update. A vertical mark starts a new outer round.}
 \take{At $K=1$, the current policy is always the reference, so the KL term has no effect on the MWU step. At $K=B$, one reference lasts for the entire budget $B$.}
 \end{frame}
 \section{Experimental design and data}
@@ -358,9 +333,9 @@ Y_x=\{y_1,y_2,y_3,y_4\},\qquad \pi(\cdot\mid x)\in\Delta(Y_x).
 \column{.47\linewidth}\lead{Complete comparisons}\par\smallskip
 Six pairwise probabilities determine the entire $4\times4$ matrix by symmetry.
 \column{.47\linewidth}\lead{Exact benchmark}\par\smallskip
-Linear programming (LP) gives an equilibrium for each prompt.
+The worst opponent can always pick one answer. Four linear constraints turn maximin into a linear program (LP).
 \end{columns}
-\vspace{3mm}\take{We can now measure how much exploitability comes from the judge, the solver and the shared neural policy by changing one component at a time.}
+\vspace{3mm}\take{An exact solution for each prompt gives us a benchmark for iterative methods.}
 \end{frame}
 \begin{frame}[label=f19]{UltraFeedback Candidate Answers and GPT-4 Ratings}
 \lead{Prompt 1247}\quad Given the following input, generate a synonym for \emph{chaos}.
@@ -395,45 +370,27 @@ Split by prompt before forming pairs. Train on 48,000 comparisons.
 \node[anchor=west,font=\scriptsize] at (\v,\y){\v\%};}
 \end{tikzpicture}
 \end{columns}
-\vspace{2mm}\smref{Cui et al., UltraFeedback. Source labels define sampling strata only.}
 \end{frame}
-\begin{frame}[label=f20]{A Semi-Synthetic Model of User Preferences}
-Equal voting across four criteria produced strict cycles on only \textbf{5 of 10,000} prompts. We model disagreement in ratings and priorities.
+\begin{frame}[label=f20]{From GPT-4 Ratings to Pairwise Probabilities}
+\lead{Illustrative rule}\quad Each criterion gives one vote to the higher rating and half a vote to each answer in a tie.
 \begin{center}
-\begin{tabular}{clcccc}\toprule
-Group & Ratings & Follow & Truth & Honesty & Help\\\midrule
-1 & Original & \textbf{.7}&.1&.1&.1\\
-2 & Simulated & .1&.1&\textbf{.7}&.1\\
-3 & Simulated & .1&.1&.1&\textbf{.7}\\\bottomrule
+\begin{tabular}{lcccc}\toprule
+& Follow & Truth & Honesty & Help\\\midrule
+A &4&5&5&4\\
+B &4&4&5&3\\\midrule
+Votes for A & $1/2$ & 1 & $1/2$ & 1\\\bottomrule
 \end{tabular}
 \end{center}
-For groups $g=2,3$, perturb score $r_{ik}$ of answer $i$ on criterion $k$:
 \[
-r^{(g)}_{ik}=\operatorname{clip}_{[1,5]}\!\left(\operatorname{round}\!\left[r_{ik}
-+\frac{\sigma}{\sqrt2}\left(z_i^{(g)}+z_{ik}^{(g)}\right)\right]\right).
+P_{\rm vote}(A\succ B)=\frac{0.5+1+0.5+1}{4}=0.75.
 \]
-\smref{Independent standard normal draws give an answer effect and a criterion effect. We fix $\sigma=1$ and seed 42. The groups are modeling assumptions, not observed human populations.}
+\par\medskip
+\take{Any such rule gives six pairwise probabilities. The benchmark uses a weighted aggregation of ratings, detailed in the appendix.}
 \end{frame}
-\begin{frame}[label=f21]{A Mixture of Bradley--Terry Models}
-For two synonyms of chaos, use each group’s weights $w_{gk}$. Average the three BT probabilities at temperature $T=0.05$.
-\[
-r_g(y_i)=\sum_k w_{gk}r_{ik}^{(g)},\qquad
-\ps_{ij}=\frac13\sum_{g=1}^3\sig\left(\frac{r_g(y_i)-r_g(y_j)}{T}\right).
-\]
-\begin{center}
-\begin{tabular}{cccccc}\toprule
-Group & Ratings A & Ratings B & $r_g(A)$ & $r_g(B)$ & $P_g(A\succ B)$\\\midrule
-1 & $(4,5,5,4)$ & $(4,4,5,3)$ & 4.2 & 4.0 & .982\\
-2 & $(4,5,4,5)$ & $(5,5,5,5)$ & 4.2 & 5.0 & $\approx 0$\\
-3 & $(5,5,5,4)$ & $(3,4,5,4)$ & 4.3 & 4.0 & .998\\\bottomrule
-\end{tabular}
-\end{center}
-\vspace{2mm}\take{For the synonym prompt, $\ps_{AB}\approx(0.982+0+0.998)/3=0.660$. Reverse the pair to get $\ps_{BA}=0.340$.}
-\end{frame}
-\begin{frame}[label=f22]{The Preference Matrix for a Single Prompt}
+\begin{frame}[label=f22]{Exact Judge Matrix for the Synonym Prompt}
 \begin{columns}[c,onlytextwidth]
 \column{.58\linewidth}
-\lead{Prompt 1247}\quad Synonyms for chaos. Row beats column.
+\lead{Prompt 1247}\quad Entry $(i,j)$ is the chance that $i$ beats $j$.
 \[
 \ps_x=\begin{pmatrix}
 .500&\color{rust}.660&.333&.333\\
@@ -450,113 +407,154 @@ Group & Ratings A & Ratings B & $r_g(A)$ & $r_g(B)$ & $P_g(A\succ B)$\\\midrule
 \draw[arr,rust](C)--node[left]{.667}(A);
 \end{tikzpicture}
 \end{columns}
-For any two policies, the empirical win rate is
+\par\medskip\lead{Empirical win rate}\par\medskip\centering
 $\displaystyle \frac1N\sum_x\pi_1(\cdot\mid x)^\top P_x^\star\pi_2(\cdot\mid x)$.
-\vspace{2mm}\take{280 of 10,000 games have a strict cycle. Only 159 require a mixed policy. A cycle alone does not force mixing.}
+
 \end{frame}
 \begin{frame}[label=f23]{Text Embeddings and Answer Features}
 \lead{Frozen BGE-base-en-v1.5}\quad 10,000 prompts and 40,000 answers.
-\[
-u=E(x),\quad v_i=E(y_i)\in\mathbb R^{768},\qquad
-h_i=[u,v_i,|u-v_i|,u\odot v_i,a_i].
-\]
 \begin{center}
 \begin{tabular}{llr}\toprule
-Feature group & Components & Width\\\midrule
+Feature type & Components & Width\\\midrule
 Text & Prompt and answer embeddings & 1,536\\
 Interaction & Absolute difference and elementwise product & 1,536\\
 Similarity & Cosine similarity and two word overlap ratios & 3\\
 Length and style & Log length, length ratio, vocabulary diversity & 3\\
 Formatting & Counts of line breaks, backticks, asterisks and colons & 4\\\midrule
-\lead{Per answer} & $a_i$ contains the last three groups & \lead{3,082}\\\bottomrule
+\lead{Per answer} &  & \lead{3,082}\\\bottomrule
 \end{tabular}
 \end{center}
+\take{We standardize the 10 extra features using training means and standard deviations. Validation and test use the same fixed values.}
 \end{frame}
-\section{Experiment 1 \quad Reference equilibrium}
-\begin{frame}[label=f24]{1. Nash Equilibrium via Linear Programming}
-Against a distribution $\pi_x=\pi(\cdot\mid x)$, answer $i$ wins with probability $[P_x\pi_x]_i$. The strongest opponent picks the best answer for each prompt.
-\[
- \mathcal E_P(\pi)=\max_{\pi'}J_P(\pi',\pi)
- =\frac1N\sum_x\left[\max_i(P_x\pi_x)_i-\frac12\right].
-\]
-\lead{Exploitability}\quad Report $100\mathcal E_P$ in percentage points (pp). Lower is better.
-
-\begin{columns}[T,onlytextwidth]
-\column{.47\linewidth}
-\lead{LP feasibility problem}
-\[
-\min_{\pi_x\in\Delta_4}0\quad\text{s.t.}\quad
- P_x\pi_x\le\tfrac12\mathbf1 .
-\]
-\column{.49\linewidth}
-\lead{Solution for prompt 1247}
-\[
-\pi_x^\star\approx(.330,.342,0,.328)^\top.
-\]
-\end{columns}
-\vspace{2mm}\take{Across all 10,000 prompts, uniform play gives 26.52 pp. LP with $P^\star$ gives zero up to numerical precision.}
+\begin{frame}[label=f42]{Judges and Policies on New Prompts}
+\lead{Judge}\quad For a prompt and four answers, predict six comparison probabilities.
+\begin{itemize}
+\item \textbf{Exact judge} computes them from the benchmark ratings.
+\item \textbf{MLP judge} predicts them from text when ratings are unavailable.
+\end{itemize}
+\vspace{4mm}
+\lead{Policy}\quad Assign four probabilities that sum to one.
+\begin{itemize}
+\item \textbf{Exact policy (LP)} solves the supplied game for each new prompt.
+\item \textbf{MLP policy} predicts the distribution directly from text.
+\end{itemize}
+\take{The MLP policy can select an answer without calling a judge at inference time.}
 \end{frame}
-\section{Experiment 2 \quad Learned judges}
-\begin{frame}[label=f25]{2. Preference Model Architectures}
-\lead{Judge comparison}\quad Solve each learned game with LP and evaluate its policy under $\ps$.
+\begin{frame}[label=f43]{Experimental Design}
 \begin{center}
 \begin{tikzpicture}
-\foreach \y/\name/\inp/\out/\logit in {1.6/BT/{h_i\ (3082)}/{r_i}/{r_i-r_j},0/General/{[h_i,h_j]\ (6164)}/{f_{ij}}/{f_{ij}-f_{ji}}}{
-\node[anchor=east] at (0,\y){\lead{\name}};
-\node[layer,minimum width=29mm] (a) at (1.7,\y){$\inp$};
-\node[layer] (b) at (4.7,\y){256 ReLU\\Dropout 0.2};
-\node[layer] (c) at (7,\y){64 ReLU};
-\node[layer] (d) at (8.9,\y){$\out$ (1)};
-\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);
-\node[anchor=west,font=\footnotesize] at (9.50,\y){$\ph_{ij}=\sig(\logit)$};}
+\foreach \y/\stage/\judge/\pol/\test in {
+5/1/Exact judge/Exact policy (LP)/Benchmark,
+4/2/MLP judge/Exact policy (LP)/Judge error,
+3/3/MLP judge/Table COMAL/Solver error,
+2/4/MLP judge/MLP policy/Shared weights,
+1/5/Exact judge/MLP policy/Training labels,
+0/6/Both separately/MLP policy/Longer training}{
+\node at (0,\y){\lead{\stage}};
+\node[layer,minimum height=7mm,minimum width=34mm] (a) at (2.6,\y){\textbf{\judge}};
+\node[layer,minimum height=7mm,minimum width=36mm] (b) at (7,\y){\textbf{\pol}};
+\draw[arr](a)--(b);
+\node[anchor=west] at (9.3,\y){\test};}
 \end{tikzpicture}
 \end{center}
-\lead{BT} scores each answer separately. \lead{General} scores both orders of a pair and can represent cycles.
-\[
-\ell=-\ps_{ij}\log\ph_{ij}-(1-\ps_{ij})\log(1-\ph_{ij}).
-\]
-\smref{AdamW, 64 prompts per batch. Early stopping on validation BCE with patience 5.}
+\lead{Evaluation}\quad The Exact judge measures exploitability in all six stages.
 \end{frame}
-\begin{frame}[label=f26]{2. Judge Accuracy and Policy Exploitability}
-\lead{1,000 test prompts}\quad Accuracy excludes tied reference pairs. MAE averages $|\ph_{ij}-\ps_{ij}|$ over all six pairs per prompt.
-
+\begin{frame}[label=f44]{Exploitability and Worst-Case Win Rate}
+\lead{Worst case}\quad The opponent sees our policy and picks the strongest answer for each prompt.
+\[
+ \mathcal E_P(\pi)=\max_{\pi'}J_P(\pi',\pi)
+ =-\min_{\pi'}J_P(\pi,\pi').
+\]
+\par\medskip
 \begin{center}
-\begin{tabular}{lrrrr}\toprule
-Judge & BCE & MAE & Accuracy & $\mathcal E_{\ps}$ after LP (pp)\\\midrule
-Reference & .3250 & 0 & 100\% & 0\\
-BT & .6185 & .2687 & 67.91\% & \textbf{17.414}\\
-General & .6202 & .2691 & 67.52\% & \textbf{17.734}\\\bottomrule
+\begin{tabular}{lrr}\toprule
+Our worst-case win rate & Our payoff & Exploitability\\\midrule
+50\% & 0 & 0\%\\
+40\% & $-0.10$ & 10\%\\
+30\% & $-0.20$ & 20\%\\\bottomrule
 \end{tabular}
 \end{center}
-The reference BCE equals the entropy of the soft labels. A constant prediction of $0.5$ gives BCE $0.6931$.
-\take{LP solves the General judge's game, yet the best opponent under the reference judge wins \textbf{67.73\%} of the time.}
+\take{Exploitability is the shortfall from a 50\% win rate. Lower is better.}
 \end{frame}
-\section{Experiment 3 \quad Tabular COMAL}
-\begin{frame}[label=f27]{3. Convergence of Tabular COMAL}
-Start uniformly. Run 1,000 updates with $\eta=0.3$, $\tau=0.1$. Both panels track the same iterates under different judges.
-\plotfig{tabular}
-\smref{General judge on test prompts. The dashed line shows the reference gap of LP solved under General.}
-\end{frame}
-\begin{frame}[label=f28]{3. Exploitability in the Learned and Reference Games}
-Test exploitability in pp at the last update. Each learned gap uses the same judge as the solver. Each reference gap uses $\ps$.
-\vspace{2mm}\begin{center}
-\begin{tabular}{lrrrr}\toprule
-&\multicolumn{2}{c}{General}&\multicolumn{2}{c}{BT}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Method & Learned & Reference & Learned & Reference\\\midrule
-LP &0&17.734&0&17.414\\
-MWU &.0083&17.839&.0091&17.382\\
-COMAL $K=5$ &\textbf{.0094}&\textbf{17.844}&.0102&17.380\\
-COMAL $K=25$ &.0167&17.861&.0181&17.373\\
-COMAL $K=100$ &.0930&17.853&.0990&17.440\\
-Fixed reference &3.9557&19.884&3.9222&19.842\\\bottomrule
+\section{Experiment 1 \quad Exact policy}
+\begin{frame}[label=f24]{1. Exact Judge and Exact Policy (LP)}
+\lead{Benchmark}\quad Find a policy that no opponent can beat on average.
+\par\vspace{4mm}
+For each prompt, $(P_x^\star\pi_x)_i$ is the win rate of opposing answer $i$.
+The maximin value is known, so LP only needs to find a feasible distribution.
+\[
+\pi_x\in\Delta_4,\qquad P_x^\star\pi_x\le\tfrac12\mathbf1.
+\]
+\par\medskip
+\begin{center}
+\begin{tabular}{lr}\toprule
+Policy & Exploitability on 10,000 prompts\\\midrule
+Uniform & 26.52\%\\
+\lead{Exact policy (LP)} & \lead{0.00\%}\\\bottomrule
 \end{tabular}
-\end{center}\vspace{2mm}
-\smref{MWU reached a learned gap below 0.1 pp first, at steps 308 and 307. COMAL with $K=5$ took 19 extra steps for each judge.}
+\end{center}
 \end{frame}
-\section{Experiment 4 \quad Neural policies}
-\begin{frame}[label=f29]{4. Neural Policy Architecture}
-\lead{Tabular policy}\quad Each prompt has a free probability vector.\par\medskip
-\lead{Neural policy}\quad One network shares weights across prompts and candidates.
+\section{Experiment 2 \quad MLP judge}
+\begin{frame}[label=f25]{2. MLP Judge Architecture}
+\lead{Judge error}\quad Keep LP fixed. Replace the Exact judge with a prediction from text.
+\par\vspace{4mm}
+\begin{center}
+\begin{tikzpicture}
+\node[layer] (a) at (0,0){Ordered pair\\$2\times3082$ features};
+\node[layer] (b) at (3.4,0){256 ReLU\\Dropout 0.2};
+\node[layer] (c) at (6,0){64 ReLU};
+\node[layer] (d) at (8.8,0){One score\\$f_{ij}$};
+\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);
+\end{tikzpicture}
+\end{center}
+\lead{Pair comparison}\quad Score both orders with shared weights.
+\[
+\ph_{ij}=\sig(f_{ij}-f_{ji}).
+\]
+\take{Train on 48,000 pairs with binary cross-entropy against Exact judge probabilities. Select the checkpoint with the lowest validation loss.}
+\end{frame}
+\begin{frame}[label=f26]{2. Judge Error with an Exact Solver}
+\lead{1,000 test prompts}\quad LP solves each supplied game. The Exact judge evaluates both policies.
+\begin{center}
+\begin{tabular}{lrrrr}\toprule
+Input to LP & BCE & MAE & Accuracy & Exploitability\\\midrule
+\lead{Exact judge} & .3250 & 0 & 100\% & 0\%\\
+\lead{MLP judge} & .6202 & .2691 & 67.52\% & \textbf{17.734\%}\\\bottomrule
+\end{tabular}
+\end{center}
+Accuracy excludes ties. MAE measures the mean absolute error in pairwise probabilities.
+\par\medskip
+\take{Even with an exact solver, the best opponent wins 67.73\% of the time when LP uses the MLP judge.}
+\end{frame}
+\section{Experiment 3 \quad Table COMAL}
+\begin{frame}[label=f27]{3. Table COMAL with the MLP Judge}
+\lead{Solver error}\quad Keep the predicted matrix fixed. Replace LP with iterative updates.
+\begin{center}
+\lead{MLP judge (log scale)}\hspace{35mm}\lead{Exact judge}\\
+\includegraphics[trim=27 0 0 29,clip,width=.92\linewidth]{figures/tabular}
+\end{center}
+Both panels show exploitability (\%). Each tick down on the left means a tenfold drop. The dashed line on the right is LP with the MLP judge.
+\end{frame}
+\begin{frame}[label=f28]{3. Test Exploitability after 1,000 Updates}
+\lead{MLP judge} supplies the matrix to every solver. Columns show the evaluation judge.
+\begin{center}
+\begin{tabular}{lrr}\toprule
+Method & MLP judge & Exact judge\\\midrule
+LP  & 0\% & 17.734\%\\
+MWU  & .0083\% & 17.839\%\\
+COMAL $K=5$  & \textbf{.0094}\% & \textbf{17.844}\%\\
+COMAL $K=25$  & .0167\% & 17.861\%\\
+COMAL $K=100$  & .0930\% & 17.853\%\\
+Fixed reference  & 3.9557\% & 19.884\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+\take{Table COMAL ($K=5$) nearly solves the predicted game. Under the Exact judge its exploitability remains close to the LP result.}
+\end{frame}
+\section{Experiment 4 \quad MLP policy}
+\begin{frame}[label=f29]{4. MLP Policy Architecture}
+\lead{Table policy}\quad Each prompt has a free probability vector.\par\medskip
+\lead{MLP policy}\quad One network shares weights across prompts and candidates.
 \begin{center}
 \begin{tikzpicture}
 \node[layer] (a) at (0,0){Input\\$4\times3082$};
@@ -570,137 +568,201 @@ Fixed reference &3.9557&19.884&3.9222&19.842\\\bottomrule
 \draw[arr](c.east)--(e.west);\draw[arr](d.east)--(e.west);\draw[arr](e)--(f);\draw[arr](f)--(g);
 \end{tikzpicture}
 \end{center}
-\[
-\bar e=\tfrac14\sum_{i=1}^4 e_i,\qquad s_i=\mathrm{MLP}_2([e_i,\bar e]),\qquad \pi_\phi=\soft(s_1,s_2,s_3,s_4).
-\]
-\take{Each score depends on the answer and the mean of all four representations. Reordering the answers reorders their probabilities.}
+\take{Each candidate score depends on its own features and the mean representation of all four answers.}
 \end{frame}
-\begin{frame}[label=f30]{4. Neural COMAL Training Objective}
-\lead{At the start of each epoch} predict $\mu=\pi_\phi$ for all training prompts. Refresh $\pr$ every $K$ epochs.
-\[
- q_x=\soft\left(\log\mu_x+\eta\left[\ph_x\mu_x-\tau(\log\mu_x-\log\pi_{\mathrm{ref},x})\right]\right).
-\]
-\lead{Freeze the targets} $q_x$ and fit the policy for one epoch.
-\[
- \mathcal L(\phi)=-\frac1N\sum_x\sum_{i=1}^4q_x(i)\log\pi_\phi(y_i\mid x).
-\]
-The next step starts from the network's new predictions. This is our supervised approximation of the COMAL update.
-\vspace{2mm}\take{Uniform start, 40 epochs, $\eta=.3$, $\tau=.1$. AdamW with learning rate $3\cdot10^{-4}$ and 256 prompts per batch.}
+\begin{frame}[label=f30]{4. MLP Policy Training}
+\lead{One epoch}\quad Approximate one table update with a shared network.
+\par\vspace{4mm}
+\begin{enumerate}
+\item Predict the current distribution for every training prompt.
+\item Use the frozen \textbf{MLP judge} and one MWU step to compute target distributions.
+\item Freeze these targets and fit the \textbf{MLP policy} with cross-entropy for one epoch.
+\end{enumerate}
+\vspace{3mm}
+\take{Start uniformly. Refresh the reference every $K$ epochs. Repeat for 40 epochs with $\eta=0.3$ and $\tau=0.1$.}
 \end{frame}
-\begin{frame}[label=f31]{4. Validation Curves for Neural Policies}
-We train with one frozen judge at a time. Both panels evaluate the neural policies under the same reference preferences.
-\plotfig{neural}
-\smref{Each epoch fits one new target distribution. Smaller $K$ moves the reference more frequently.}
+\begin{frame}[label=f31]{4. MLP Policy on Validation Prompts}
+\lead{Exact judge}\quad Validation exploitability (\%) during training with the MLP judge.
+\begin{center}
+\includegraphics[trim=27 37 391 29,clip,width=.66\linewidth]{figures/neural}\\
+\includegraphics[trim=180 0 180 239,clip,width=.67\linewidth]{figures/neural}
+\end{center}
 \end{frame}
-\begin{frame}[label=f32]{4. Tabular and Neural Policies at 40 Updates}
-Reference exploitability on test prompts (pp). The tabular solver sees each predicted test matrix. The neural policy sees text features only.
-\vspace{2mm}\begin{center}
-\begin{tabular}{lrrrr}\toprule
-&\multicolumn{2}{c}{General}&\multicolumn{2}{c}{BT}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Method & Tabular & Neural & Tabular & Neural\\\midrule
-MWU &19.394&19.629&19.364&19.541\\
-COMAL $K=5$ &19.550&19.789&19.521&19.686\\
-COMAL $K=20$ &20.162&20.346&20.130&20.258\\
-Fixed reference &20.978&21.094&20.940&21.008\\\bottomrule
+\begin{frame}[label=f32]{4. Test Exploitability after 40 Updates}
+\lead{Exact judge} evaluates both policies. Only the table solver receives a predicted matrix at test time.
+\begin{center}
+\begin{tabular}{lrr}\toprule
+Method & Table policy & MLP policy\\\midrule
+MWU  & 19.394\% & 19.629\%\\
+COMAL $K=5$  & 19.550\% & 19.789\%\\
+COMAL $K=20$  & 20.162\% & 20.346\%\\
+Fixed reference  & 20.978\% & 21.094\%\\
+\bottomrule
 \end{tabular}
-\end{center}\vspace{2mm}
-\vspace{2mm}\take{At $K=5$ the neural policy adds 0.24 pp under General and 0.17 pp under BT. The comparison matches update counts, not compute time.}
+\end{center}
+\take{At $K=5$, the MLP policy is close to the table result. Both use the same MLP judge and the same number of updates.}
 \end{frame}
 \section{Experiment 5 \quad Direct supervision}
-\begin{frame}[label=f33]{5. Direct Supervision with Reference Preferences}
-\begin{columns}[T,onlytextwidth]
-\column{.48\linewidth}
-\lead{Experiment 2}\par\vspace{1.6mm}
-LP gets a matrix for \emph{each test prompt}. Giving it $\ps_x$ reveals the game it must solve.
-\column{.48\linewidth}
-\lead{Experiment 5}\par\vspace{1.6mm}
-The network gets $\ps_x$ on \emph{training prompts only}. On test prompts it still has to infer a policy from text.
-\end{columns}
-\bigskip
-\[
-\underbrace{\ph_x\mu_x}_{\text{stage 4 training signal}}
-\quad\longrightarrow\quad
-\underbrace{\ps_x\mu_x}_{\text{stage 5 training signal}}
-\]
-Keep the architecture, initial weights, batch order, optimizer and 40 epochs fixed.
-\vspace{2mm}\take{If judge error limits generalization, direct access to reference labels during training should lower the test gap.}
+\begin{frame}[label=f33]{5. Training with the Exact Judge}
+\lead{Only the training signal changes}\par\vspace{3mm}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Stage & Training signal & Test input\\\midrule
+4 & \textbf{MLP judge} predictions & Text features\\
+5 & \textbf{Exact judge} probabilities & Text features\\\bottomrule
+\end{tabular}
+\end{center}
+The MLP policy starts from the same weights and uses the same batches and optimizer for 40 epochs.
+\par\medskip
+\take{In stage 2, LP received a matrix for each test prompt. Here the Exact judge supplies training targets only. The policy must generalize to unseen prompts.}
 \end{frame}
-\begin{frame}[label=f34]{5. Generalization Across Data Splits}
-\lead{COMAL, $K=5$}\quad Reference exploitability (pp) for the same final networks across splits.
+\begin{frame}[label=f34]{5. Exploitability across Data Splits}
+\lead{MLP policy}\quad COMAL with $K=5$ after 40 epochs. Evaluation by the Exact judge.
 \begin{center}
 \begin{tabular}{lrrr}\toprule
 Training signal & Train & Validation & Test\\\midrule
-BT &18.759&19.832&19.686\\
-General &18.798&19.848&19.789\\
-Reference &12.701&19.430&19.718\\\midrule
-\textbf{General minus Reference}&\textbf{6.097}&\textbf{0.418}&\textbf{0.071}\\\bottomrule
+\lead{MLP judge} &18.798\%&19.848\%&19.789\%\\
+\lead{Exact judge} &12.701\%&19.430\%&19.718\%\\\bottomrule
 \end{tabular}
 \end{center}
-Across all four methods, switching from a learned judge to reference labels changed the mean test gap by at most 0.13 pp.
-\vspace{2mm}\take{Direct supervision helped on familiar prompts. Would longer training let the network transfer that gain?}
+\take{The Exact judge substantially improves the training result. The two policies perform almost identically on unseen test prompts.}
 \end{frame}
 \section{Experiment 6 \quad Training budget}
 \begin{frame}[label=f35]{6. Training Budget and Generalization}
-COMAL with $K=5$. Three paired policy seeds (42, 43, 44), the same frozen General judge and the same reference labels. Shading shows the range across seeds.
-\plotfig{budget}
-\smref{Dotted line at epoch 40. The two panels have different vertical scales. No test evaluation in this experiment.}
-\end{frame}
-\begin{frame}[label=f36]{6. Validation Performance at 40 and 200 Epochs}
-Reference exploitability (pp), mean $\pm$ sample standard deviation over three policy seeds. Positive gain favors direct supervision.
+\lead{Exploitability (\%)}\quad COMAL with $K=5$ over 200 epochs. Shading spans three paired seeds.
 \begin{center}
-\begin{tabular}{rlllr}\toprule
-Epoch & Split & General & Reference & Gain\\\midrule
-40 & Train & $18.802\pm.043$ & $12.361\pm.297$ & $+6.44$\\
-40 & Validation & $19.852\pm.055$ & $19.353\pm.190$ & $+0.50$\\\midrule
-200 & Train & $15.169\pm.022$ & $3.544\pm.912$ & $+11.625$\\
-200 & Validation & $17.402\pm.091$ & $19.131\pm.587$ & $\color{rust}-1.73$\\\bottomrule
+\includegraphics[trim=27 37 0 0,clip,width=.95\linewidth]{figures/budget}\\
+\lead{\rule{7mm}{1pt} MLP judge}\qquad\hi{\rule{7mm}{1pt} Exact judge}
+\end{center}
+\end{frame}
+\begin{frame}[label=f36]{6. Exploitability at 40 and 200 Epochs}
+\lead{Training signal}\quad Mean and sample standard deviation over three policy seeds.
+\begin{center}
+\begin{tabular}{rlrr}\toprule
+Epoch & Split & MLP judge (\%) & Exact judge (\%)\\\midrule
+40 & Train & $18.802\pm.043$ & $12.361\pm.297$\\
+40 & Validation & $19.852\pm.055$ & $19.353\pm.190$\\\midrule
+200 & Train & $15.169\pm.022$ & $3.544\pm.912$\\
+200 & Validation & $17.402\pm.091$ & $19.131\pm.587$\\\bottomrule
 \end{tabular}
 \end{center}
-\vspace{2mm}\take{General won on validation in all three pairs at epoch 200. This pattern is consistent with overfitting to the reference training labels.}
+\take{At epoch 200 the MLP judge gives lower validation exploitability in all three runs. The growing train--validation gap with the Exact judge suggests overfitting.}
 \end{frame}
 \section{Conclusions}
 \begin{frame}[label=f37]{Main Findings and Limitations}
-\lead{Solving the learned game is only part of the task.}
-
-COMAL reached 0.0094 pp exploitability under General while the same policy remained exploitable by 17.84 pp under the reference judge.
-
-\lead{Better training labels did not guarantee better transfer.}
-
-At 200 epochs, direct supervision lowered the training gap by 11.63 pp but raised the validation gap by 1.73 pp. A learned judge may smooth noisy ratings. We did not isolate that mechanism.
-
-\lead{Scope of the evidence}
-
-Only 2.8\% of prompts had strict cycles. We found no clear advantage for General over BT or COMAL over MWU in this setting.
-\take{Evaluate the final policy on unseen prompts under the same reference judge, alongside convergence in the learned game.}
+\lead{Judge error persists after optimization}\par
+Table COMAL reaches 0.0094\% exploitability under the MLP judge and 17.844\% under the Exact judge for the same policy.
+\par\vspace{3mm}
+\lead{Better training results do not guarantee better transfer}\par
+After 200 epochs, training with the Exact judge gives lower training exploitability but worse validation performance (19.13\% vs.\ 17.40\%).
+\par\vspace{3mm}
+\lead{BT baseline}\par
+A scalar BT judge performs similarly and slightly better with LP (17.41\% vs.\ 17.73\% exploitability).
+\take{These results concern selection among four existing answers. Open-ended generation remains untested.}
 \end{frame}
 {\setbeamercolor{background canvas}{bg=pine}
 \begin{frame}[plain,label=thanks]
 \centering\color{white}\Huge\bfseries Thank you for your attention
 \end{frame}}
 \section{Backup \quad Experimental details}
+\begin{frame}[label=cycle]{Intransitive Preferences and the Condorcet Paradox}
+\begin{columns}[c,onlytextwidth]
+\column{.53\linewidth}
+Three groups rank the same answers.
+\vspace{2mm}\begin{center}
+\begin{tabular}{cccc}\toprule
+Group & First & Second & Third\\\midrule
+1&A&B&C\\
+2&B&C&A\\
+3&C&A&B\\\bottomrule
+\end{tabular}
+\end{center}\vspace{2mm}
+Each ranking is transitive. Every pair has a two-to-one majority.
+\column{.42\linewidth}
+\centering
+\begin{tikzpicture}[scale=.95]
+\node (A) at (0,3){\large\bfseries A};
+\node (B) at (2,0){\large\bfseries B};
+\node (C) at (-2,0){\large\bfseries C};
+\draw[arr] (A)--node[right]{$2/3$}(B);
+\draw[arr] (B)--node[below]{$2/3$}(C);
+\draw[arr] (C)--node[left]{$2/3$}(A);
+\end{tikzpicture}
+\end{columns}
+\vspace{2mm}\take{A single BT reward would need $r_A>r_B>r_C>r_A$. A pairwise judge can represent the cycle.}
+\end{frame}
+
+\begin{frame}[label=groups]{A Semi-Synthetic Model of User Preferences}
+With equal votes across GPT-4 criteria, only 5 of 10,000 prompts had a strict cycle. We simulate three equally weighted groups with different priorities.
+\begin{center}
+\begin{tabular}{clcccc}\toprule
+Group & Ratings & Follow & Truth & Honesty & Help\\\midrule
+1 & Original & \textbf{.7}&.1&.1&.1\\
+2 & Simulated & .1&.1&\textbf{.7}&.1\\
+3 & Simulated & .1&.1&.1&\textbf{.7}\\\bottomrule
+\end{tabular}
+\end{center}
+
+
+Group 1 uses the GPT-4 ratings. For groups 2 and 3, perturb each rating and return it to the original scale.
+\[
+r^{(g)}_{ik}=\operatorname{clip}_{[1,5]}\!\left(\operatorname{round}\!\left[r_{ik}
++\frac{\sigma}{\sqrt2}(z_i^{(g)}+z_{ik}^{(g)})\right]\right).
+\]
+Independent standard normal draws give an answer effect and a criterion effect. We use $\sigma=1$ and seed 42.
+\end{frame}
+\begin{frame}[label=f21]{Exact Judge from Criterion Ratings}
+\lead{1. Weighted score}\quad For each answer $i$, group $g$ combines the four ratings.
+\[
+r_g(y_i)=\sum_{k=1}^4 w_{gk}r_{ik}^{(g)}.
+\]
+\lead{2. Pairwise probability}\quad Compare the scores within each group.
+\[
+P_g(A\succ B)=\sig\left(\frac{r_g(A)-r_g(B)}{0.05}\right).
+\]
+\lead{3. Exact judge}\quad Average the three probabilities.
+\[
+\ps_{AB}=\tfrac13\sum_{g=1}^3 P_g(A\succ B).
+\]
+\end{frame}
+\begin{frame}[label=detail]{Exact Judge for the Synonym Prompt}
+\lead{Group 1}\quad Answer A scores $0.7(4)+0.1(5+5+4)=4.2$.
+\begin{center}
+\begin{tabular}{cllrrr}\toprule
+Group & Ratings A & Ratings B & Score A & Score B & $P_g(A\succ B)$\\\midrule
+1 & $(4,5,5,4)$ & $(4,4,5,3)$ & 4.2 & 4.0 & .982\\
+2 & $(4,5,4,5)$ & $(5,5,5,5)$ & 4.2 & 5.0 & $\approx 0$\\
+3 & $(5,5,5,4)$ & $(3,4,5,4)$ & 4.3 & 4.0 & .998\\\bottomrule
+\end{tabular}
+\end{center}
+\[
+P^\star_{AB}=(0.982+0+0.998)/3\approx 0.660.
+\]
+\take{280 of 10,000 prompts have a strict cycle. Only 159 require a mixed equilibrium policy.}
+\end{frame}
 \begin{frame}[label=f38]{Test Exploitability by Training Signal}
 At epoch 40, all policies use the same text features at test time. Each column identifies the source of training preferences.
 \vspace{2mm}\begin{center}
 \begin{tabular}{lrrr}\toprule
-Test gap (pp) & BT & General & Reference\\\midrule
+Test gap (\%) & BT & MLP judge & Exact judge\\\midrule
 MWU&19.541&19.629&19.503\\
 COMAL $K=5$&19.686&19.789&19.718\\
 COMAL $K=20$&20.258&20.346&20.284\\
 Fixed reference&21.008&21.094&21.029\\\bottomrule
 \end{tabular}
 \end{center}\vspace{2mm}
-\smref{One policy seed at 40 epochs. Test results are exploratory because earlier feature choices followed inspection of test performance. The longer runs use validation only.}
+\take{Test results are exploratory because feature choices followed inspection of test performance. The longer runs use validation only.}
 \end{frame}
 \begin{frame}[label=f39]{Learned-Game Exploitability at 40 Updates}
-How closely does a shared network follow tabular updates under the training judge? All values use the final policy on test prompts, in pp.
+How closely does a shared network follow tabular updates under the training judge? All values use the final policy on test prompts, in \%.
 \vspace{2mm}\begin{center}
 \begin{tabular}{lrrrr}\toprule
-&\multicolumn{2}{c}{General}&\multicolumn{2}{c}{BT}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Method & Tabular & Neural & Tabular & Neural\\\midrule
+&\multicolumn{2}{c}{MLP judge}&\multicolumn{2}{c}{BT}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & Table & MLP & Table & MLP\\\midrule
 MWU &3.253&3.762&3.232&3.623\\
 COMAL $K=5$ &3.490&3.985&3.463&3.836\\
 COMAL $K=20$ &4.385&4.769&4.339&4.613\\
-Fixed reference &5.533&5.792&5.465&5.620\\\bottomrule
+Fixed MD &5.533&5.792&5.465&5.620\\\bottomrule
 \end{tabular}
 \end{center}\vspace{2mm}
 \vspace{2mm}\take{The comparison includes imperfect target fitting and generalization to new prompts. We cannot separate these effects here.}
@@ -721,6 +783,6 @@ Fixed reference &5.533&5.792&5.465&5.620\\\bottomrule
 
 \medskip\lead{Project results}
 
-Prepared sample, reference matrices and frozen embeddings. Notebooks 01--06, with the final judge checkpoints from 02b. All reported policies use the last iterate.
+Prepared sample, Exact judge matrices and frozen embeddings. Notebooks 01--06, with the final judge checkpoints from 02b. All reported policies use the last iterate.
 \end{frame}
 \end{document}
